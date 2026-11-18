@@ -48,3 +48,4 @@ excluded_repos:
   - "GabryXnLab/infra-wiki"
   - "GabryXnLab/kagami"
   - "GabryXnLab/oikos"
+  - "GabryXnLab/ergon"
