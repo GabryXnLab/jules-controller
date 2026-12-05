@@ -29,11 +29,18 @@ clasp_targets:
   - repo: "GabryXnLab/automation-spoke"
     root_dir: "./dist"
 
-  # ── Uni Timetable Sync ──────────────────
-  # Pubblico, scriptId nelle variabili del repo e deploy nel suo deploy.yml:
-  # serve solo il secret CLASPRC_JSON, senza clasp_deploy.yml
-  - repo: "GabryXnLab/uni-timetable-sync"
-    own_workflow: true
+
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+#  IRIS — Repo il cui deploy lo fa l'hub di Iris
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# L'hub aggiorna il progetto Apps Script al push (webhook del repo). Qui
+# master-setup.yml non aggiunge clasp_deploy.yml e toglie CLASPRC_JSON se c'è,
+# anche quando il repo ha un .clasp.json visibile.
+
+iris_managed:
+  - "GabryXnLab/uni-timetable-sync"
+  - "GabryXnLab/SymPyCloudEngine"
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

@@ -85,6 +85,9 @@ jobs:
           REVIEWER_CONTENT=$(base64 -w 0 "$TEMPLATE_REVIEWER")
           CODERABBIT_CONTENT=$(base64 -w 0 "$TEMPLATE_CODERABBIT")
 
+          # Repo il cui deploy Apps Script lo fa l'hub di Iris: niente clasp_deploy.yml né CLASPRC_JSON
+          IRIS_MANAGED=$(yq eval '.iris_managed[]' clasp_targets.yml 2>/dev/null || echo "")
+
           # Load clasp_targets.yml into a list of configured repos
           CLASP_TARGETS=""
           if [ -f "clasp_targets.yml" ] && [ "$CLASP_ENABLED" == "true" ]; then
@@ -142,6 +145,14 @@ jobs:
                     IS_CLASP_TARGET="true"
                     echo "  ✨ Clasp project (auto-detected via .clasp.json)"
                   fi
+                fi
+              fi
+
+              if [ "$IS_CLASP_TARGET" == "true" ] && printf '%s\n' "$IRIS_MANAGED" | grep -qixF "$REPO"; then
+                IS_CLASP_TARGET="false"
+                echo "  ⏩ Deploy Apps Script gestito da Iris: niente clasp_deploy.yml"
+                if gh secret list -R "$REPO" --json name -q '.[].name' 2>/dev/null | grep -qx CLASPRC_JSON; then
+                  gh secret delete CLASPRC_JSON -R "$REPO" || echo "  ⚠️  Failed to remove CLASPRC_JSON"
                 fi
               fi
 
