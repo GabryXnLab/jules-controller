@@ -1,0 +1,33 @@
+name: CI Calendar Integration
+
+# La pubblicazione su Apps Script la fa l'hub di Iris (webhook di questo repo, progetto
+# calendar-integration): qui si controlla solo che la build passi.
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'jules-controller/calendar-integration/**'
+  pull_request:
+    paths:
+      - 'jules-controller/calendar-integration/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jules-controller/calendar-integration
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: jules-controller/calendar-integration/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: jules-controller/calendar-integration/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
