@@ -41,6 +41,7 @@ clasp_targets:
 iris_managed:
   - "GabryXnLab/uni-timetable-sync"
   - "GabryXnLab/SymPyCloudEngine"
+  - "GabryXnLab/classroom-archiver"
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
