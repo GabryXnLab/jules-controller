@@ -16,7 +16,6 @@ jobs:
         id: validate_tokens
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
-          JULES_API_KEY: ${{ secrets.JULES_API_KEY }}
         run: |
           echo "🔍 Checking PAT_TOKEN validity..."
           if ! gh api user --silent; then
@@ -24,13 +23,6 @@ jobs:
             exit 1
           fi
           echo "✅ PAT_TOKEN is valid."
-
-          echo "🔍 Checking JULES_API_KEY presence..."
-          if [ -z "$JULES_API_KEY" ]; then
-            echo "❌ ERROR: JULES_API_KEY is missing. Check repository secrets."
-            exit 1
-          fi
-          echo "✅ JULES_API_KEY is present."
 
       - name: Check Global Config
         id: check_config
@@ -64,14 +56,12 @@ jobs:
         if: steps.check_config.outputs.enabled == 'true'
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
-          JULES_API_KEY: ${{ secrets.JULES_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
           CLASP_ENABLED: ${{ steps.check_clasp.outputs.clasp_enabled }}
           PR_REVIEW_ENABLED: ${{ steps.check_pr_review.outputs.pr_review_enabled }}
           PROTECTION_ENABLED: ${{ steps.check_protection.outputs.protection_enabled }}
         run: |
-          TEMPLATE_AGENT="templates/jules_agent.yml"
           TEMPLATE_CLASP="templates/clasp_deploy.yml"
           TEMPLATE_REVIEWER="templates/jules_reviewer.yml"
           TEMPLATE_CODERABBIT="templates/.coderabbit.yaml"
@@ -80,7 +70,6 @@ jobs:
           DEST_REVIEWER=".github/workflows/jules_reviewer.yml"
           DEST_CODERABBIT=".coderabbit.yaml"
 
-          AGENT_CONTENT=$(base64 -w 0 "$TEMPLATE_AGENT")
           CLASP_CONTENT=$(base64 -w 0 "$TEMPLATE_CLASP")
           REVIEWER_CONTENT=$(base64 -w 0 "$TEMPLATE_REVIEWER")
           CODERABBIT_CONTENT=$(base64 -w 0 "$TEMPLATE_CODERABBIT")
@@ -123,8 +112,11 @@ jobs:
               echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
               # 1. Sync Secrets
-              echo "  🔑 Syncing JULES_API_KEY..."
-              gh secret set JULES_API_KEY -R "$REPO" -b "$JULES_API_KEY" || echo "  ⚠️  Failed to set JULES_API_KEY"
+              # Google ha chiuso Jules il 2026-12-31: il suo secret si toglie dove c'è ancora.
+              if gh secret list -R "$REPO" --json name -q '.[].name' 2>/dev/null | grep -qx JULES_API_KEY; then
+                echo "  🧹 Removing JULES_API_KEY (Jules chiuso)..."
+                gh secret delete JULES_API_KEY -R "$REPO" || echo "  ⚠️  Failed to remove JULES_API_KEY"
+              fi
 
               if [ "$VISIBILITY" == "private" ] && [ -n "$GEMINI_API_KEY" ]; then
                 echo "  🔑 Syncing GEMINI_API_KEY (private repo → Gemini reviewer)..."
@@ -167,29 +159,13 @@ jobs:
                 gh secret delete CLASPRC_JSON -R "$REPO" || echo "  ⚠️  Failed to remove CLASPRC_JSON"
               fi
 
-              # 2. Deploy jules_agent.yml (skip if content is identical)
-              echo "  📄 Checking jules_agent.yml..."
-              EXISTING_AGENT_JSON=$(gh api "repos/$REPO/contents/$DEST_AGENT" 2>/dev/null || echo "")
-              EXISTING_SHA=""
-              EXISTING_AGENT_B64=""
-              if [ -n "$EXISTING_AGENT_JSON" ]; then
-                EXISTING_SHA=$(echo "$EXISTING_AGENT_JSON" | jq -r '.sha // empty')
-                EXISTING_AGENT_B64=$(echo "$EXISTING_AGENT_JSON" | jq -r '.content // empty' | tr -d '\n ')
-              fi
-
-              if [ -n "$EXISTING_SHA" ] && [ "$EXISTING_AGENT_B64" == "$AGENT_CONTENT" ]; then
-                echo "  ⏩ jules_agent.yml is already up-to-date. Skipping."
-              elif [ -n "$EXISTING_SHA" ]; then
-                echo "  📄 Updating jules_agent.yml..."
-                gh api --method PUT "repos/$REPO/contents/$DEST_AGENT" \
-                  -f message="chore: update jules_agent.yml from controller" \
-                  -f content="$AGENT_CONTENT" \
-                  -f sha="$EXISTING_SHA" --silent || echo "  ⚠️  Failed to update jules_agent.yml"
-              else
-                echo "  📄 Adding jules_agent.yml..."
-                gh api --method PUT "repos/$REPO/contents/$DEST_AGENT" \
-                  -f message="chore: add jules_agent.yml from controller" \
-                  -f content="$AGENT_CONTENT" --silent || echo "  ⚠️  Failed to add jules_agent.yml"
+              # 2. Remove jules_agent.yml (Jules chiuso da Google il 2026-12-31)
+              AGENT_SHA=$(gh api "repos/$REPO/contents/$DEST_AGENT" --jq '.sha' 2>/dev/null || echo "")
+              if [ -n "$AGENT_SHA" ]; then
+                echo "  🧹 Removing jules_agent.yml..."
+                gh api --method DELETE "repos/$REPO/contents/$DEST_AGENT" \
+                  -f message="chore: rimuove jules_agent.yml (Google chiude Jules)" \
+                  -f sha="$AGENT_SHA" --silent || echo "  ⚠️  Failed to remove jules_agent.yml"
               fi
 
               # 3. Deploy PR Review System (CodeRabbit for public, Gemini for private)
@@ -295,15 +271,11 @@ jobs:
                 echo "  ⏩ Not a Clasp project. Skipping clasp_deploy.yml."
               fi
 
-              # 5. Ensure 'jules' label (POST then PATCH to ensure color/description)
-              echo "  🏷️ Ensuring 'jules' label..."
-              gh api --method POST /repos/$REPO/labels \
-                -f name='jules' \
-                -f description='Trigga il Google Jules AI Agent' \
-                -f color='6B46C1' --silent 2>/dev/null || \
-              gh api --method PATCH /repos/$REPO/labels/jules \
-                -f description='Trigga il Google Jules AI Agent' \
-                -f color='6B46C1' --silent || echo "  ⚠️  Failed to sync 'jules' label"
+              # 5. Remove the 'jules' label (Jules chiuso)
+              if gh api "repos/$REPO/labels/jules" --silent 2>/dev/null; then
+                echo "  🧹 Removing 'jules' label..."
+                gh api --method DELETE "repos/$REPO/labels/jules" --silent || echo "  ⚠️  Failed to remove 'jules' label"
+              fi
 
               # 6. Apply Branch Protection (Only if default_branch is not null/empty)
               if [ "$PROTECTION_ENABLED" != "true" ]; then

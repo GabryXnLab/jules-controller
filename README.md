@@ -1,5 +1,9 @@
 # 🤖 Google Jules Master Controller
 
+> **Jules è chiuso** (Google: sola lettura dal 2026-11-11, spento il 2026-12-31). Dal 2026-12-11 questo repo
+> non distribuisce più Jules: `master-setup.yml` toglie dai repo `jules_agent.yml`, `JULES_API_KEY` e la label
+> `jules`, e continua solo con clasp, `GEMINI_API_KEY` e il reviewer Gemini. Il resto di questo README è storico.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **Il Cervello Centrale** per l'orchestrazione di Google Jules su tutti i tuoi repository GitHub.

@@ -67,7 +67,6 @@ def main():
     # Mapping tra chiavi config e file workflow
     mapping = {
         'setup_sync_time': ['master-setup.yml'],
-        'master_controller_time': ['controller.yml']
     }
 
     for config_key, workflows in mapping.items():
